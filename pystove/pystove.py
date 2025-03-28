@@ -269,11 +269,10 @@ class Stove:
     ) -> bool:
         """Set night lowering start and end time."""
         if start is None or end is None:
-            data = await self.get_data()
-            if data is None:
+            if (current_data := await self.get_data()) is None:
                 return False
-        start = start or data[c.DATA_NIGHT_BEGIN_TIME]
-        end = end or data[c.DATA_NIGHT_END_TIME]
+            start = start or current_data[c.DATA_NIGHT_BEGIN_TIME]
+            end = end or current_data[c.DATA_NIGHT_END_TIME]
         data = {
             c.DATA_BEGIN_HOUR: start.hour,
             c.DATA_BEGIN_MINUTE: start.minute,
@@ -391,12 +390,21 @@ class Stove:
                 xml_str = await f.read()
                 try:
                     xml_root = ET.fromstring(xml_str)
-                    self.algo_version = xml_root.find(INFO_NODE_NAME).text
-                    self.series = xml_root.find(INFO_NODE_TYPE).text
                 except ET.ParseError:
                     _LOGGER.warning("Invalid XML. Could not get version info.")
-                except AttributeError:
-                    _LOGGER.warning("Missing key in version info XML.")
+                    return
+                if (algo_version_key := xml_root.find(INFO_NODE_NAME)) is not None:
+                    self.algo_version = algo_version_key.text
+                else:
+                    _LOGGER.warning(
+                        f"Missing {INFO_NODE_NAME} key in version info XML."
+                    )
+                if (series_key := xml_root.find(INFO_NODE_TYPE)) is not None:
+                    self.series = series_key.text
+                else:
+                    _LOGGER.warning(
+                        f"Missing {INFO_NODE_TYPE} key in version info XML."
+                    )
 
         await asyncio.gather(
             *[
@@ -480,7 +488,7 @@ class _SelfTest:
     def __aiter__(self):
         return self
 
-    async def __anext__(self) -> dict:
+    async def __anext__(self) -> dict | None:
         async def get_result() -> dict | None:
             """Get intermediate test results."""
 
@@ -546,7 +554,7 @@ class _StoveFile:
         """Close the file."""
         await self.stove._get(self.base_url + STOVE_CLOSE_FILE_URL)
 
-    async def read(self) -> str:
+    async def read(self) -> str | None:
         """Read the file."""
         return await self.stove._post(self.base_url + STOVE_READ_OPEN_FILE_URL, {})
 
