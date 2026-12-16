@@ -95,7 +95,6 @@ class Stove:
     """Abstraction of a Stove object."""
 
     stove_host: str
-    _session: aiohttp.ClientSession = aiohttp.ClientSession(headers=HTTP_HEADERS)
 
     @classmethod
     async def create(cls, stove_host: str, skip_ident: bool = False) -> Stove:
@@ -108,6 +107,7 @@ class Stove:
         self.stove_ip = None
         self.stove_mdns = None
         self.stove_ssid = None
+        self._session = aiohttp.ClientSession(headers=HTTP_HEADERS)
         if not skip_ident:
             await self._identify()
         return self
