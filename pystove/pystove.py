@@ -16,12 +16,15 @@
 # Copyright 2019 Milan van Nugteren
 #
 
+from __future__ import annotations
+
 import asyncio
 from datetime import datetime, time, timedelta
 from enum import IntEnum
 import json
 import logging
 import struct
+from typing import Any
 
 import aiohttp
 from aiohttp.client_exceptions import ClientConnectorError
@@ -91,8 +94,11 @@ class OpenFileMode(IntEnum):
 class Stove:
     """Abstraction of a Stove object."""
 
+    stove_host: str
+    _session: aiohttp.ClientSession = aiohttp.ClientSession(headers=HTTP_HEADERS)
+
     @classmethod
-    async def create(cls, stove_host, skip_ident=False):
+    async def create(cls, stove_host: str, skip_ident: bool = False) -> Stove:
         """Async create the Stove object."""
         self = cls()
         self.stove_host = stove_host
@@ -102,15 +108,14 @@ class Stove:
         self.stove_ip = None
         self.stove_mdns = None
         self.stove_ssid = None
-        self._session = aiohttp.ClientSession(headers=HTTP_HEADERS)
         if not skip_ident:
             await self._identify()
         return self
 
-    async def destroy(self):
+    async def destroy(self) -> None:
         await self._session.close()
 
-    async def get_data(self):
+    async def get_data(self) -> dict[str, Any] | None:
         """Call get_raw_data, process result before returning."""
         data = await self.get_raw_data()
         if data is None:
@@ -188,16 +193,18 @@ class Stove:
         }
         return processed_data
 
-    async def get_live_data(self):
+    async def get_live_data(self) -> dict[str, list[float]] | None:
         """Get 'live' temp and o2 data from the last 2 hours."""
-        bin_arr = bytearray(
-            await self._get("http://" + self.stove_host + STOVE_LIVE_DATA_URL), "utf-8"
-        )
+        if (
+            data := await self._get("http://" + self.stove_host + STOVE_LIVE_DATA_URL)
+        ) is None:
+            return None
+        bin_arr = bytearray(data, "utf-8")
         response_length = len(bin_arr)
         if response_length % 8 != 0:
             _LOGGER.error("get_live_data got unexpected response from stove.")
-            return
-        data_out = {
+            return None
+        data_out: dict[str, list] = {
             c.DATA_STOVE_TEMPERATURE: [],
             c.DATA_OXYGEN_LEVEL: [],
         }
@@ -223,15 +230,15 @@ class Stove:
             )
         return data_out
 
-    async def get_raw_data(self):
+    async def get_raw_data(self) -> dict[str, Any]:
         """Request an update from the stove, return raw result."""
         return await self._get_json("http://" + self.stove_host + STOVE_DATA_URL)
 
-    def self_test(self, delay=3, processed=True):
+    def self_test(self, delay: float = 3, processed: bool = True) -> _SelfTest:
         """Return self test async generator."""
         return _SelfTest(self, delay, processed)
 
-    async def set_burn_level(self, burn_level):
+    async def set_burn_level(self, burn_level: int) -> bool:
         """Set the desired burnlevel."""
         data = {KEY_LEVEL: burn_level}
         json_str = await self._post(
@@ -242,7 +249,7 @@ class Stove:
             return False
         return json.loads(json_str).get(KEY_RESPONSE) == RESPONSE_OK
 
-    async def set_night_lowering(self, state=None):
+    async def set_night_lowering(self, state: bool | None = None) -> bool:
         """Switch/toggle night lowering (True=on, False=off, None=toggle)."""
         if state is None:
             data = await self.get_raw_data()
@@ -257,12 +264,15 @@ class Stove:
         result = await self._get_json("http://" + self.stove_host + url)
         return result.get(KEY_RESPONSE) == RESPONSE_OK
 
-    async def set_night_lowering_hours(self, start=None, end=None):
+    async def set_night_lowering_hours(
+        self, start: time | None = None, end: time | None = None
+    ) -> bool:
         """Set night lowering start and end time."""
         if start is None or end is None:
-            data = await self.get_data()
-        start = start or data[c.DATA_NIGHT_BEGIN_TIME]
-        end = end or data[c.DATA_NIGHT_END_TIME]
+            if (current_data := await self.get_data()) is None:
+                return False
+            start = start or current_data[c.DATA_NIGHT_BEGIN_TIME]
+            end = end or current_data[c.DATA_NIGHT_END_TIME]
         data = {
             c.DATA_BEGIN_HOUR: start.hour,
             c.DATA_BEGIN_MINUTE: start.minute,
@@ -277,7 +287,7 @@ class Stove:
             return False
         return json.loads(json_str).get(KEY_RESPONSE) == RESPONSE_OK
 
-    async def set_remote_refill_alarm(self, state=None):
+    async def set_remote_refill_alarm(self, state: bool | None = None) -> bool:
         """Set or toggle remote_refill_alarm setting."""
         if state is None:
             data = await self.get_raw_data()
@@ -293,7 +303,7 @@ class Stove:
             return False
         return json.loads(json_str).get(KEY_RESPONSE) == RESPONSE_OK
 
-    async def set_time(self, new_time=None):
+    async def set_time(self, new_time: datetime | None = None) -> bool:
         """Set the time and date of the stove."""
         if new_time is None:
             new_time = datetime.now()
@@ -313,33 +323,33 @@ class Stove:
             return False
         return json.loads(json_str).get(KEY_RESPONSE) == RESPONSE_OK
 
-    async def start(self):
+    async def start(self) -> bool:
         """Start the ignition phase."""
         result = await self._get_json("http://" + self.stove_host + STOVE_START_URL)
         return result.get(KEY_RESPONSE) == RESPONSE_OK
 
-    async def write_text_file(self, filename, text):
+    async def write_text_file(self, filename: str, text: str) -> None:
         async with _StoveWritableFile(self, filename) as f:
             await f.write_text(text)
 
-    async def write_binary_file(self, filename, data):
+    async def write_binary_file(self, filename: str, data: bytes) -> None:
         async with _StoveWritableFile(self, filename) as f:
             await f.write_binary(data)
 
-    async def delete_file(self, filename):
+    async def delete_file(self, filename: str) -> bool:
         json_str = await self._post(
             "http://" + self.stove_host + STOVE_NIGHT_TIME_URL,
-            {c.DATA_FILENAME: filename},
+            {FILE_NAME: filename},
         )
         if json_str is None:
             _LOGGER.error("Got empty or no response from stove.")
             return False
         return json.loads(json_str).get(KEY_RESPONSE) == RESPONSE_OK
 
-    async def _identify(self):
+    async def _identify(self) -> None:
         """Get identification and set the properties on the object."""
 
-        async def get_identification():
+        async def get_identification() -> None:
             """Get stove name, IP and MDNS"""
             stove_id = await self._get_json("http://" + self.stove_host + STOVE_ID_URL)
             if not stove_id:
@@ -363,7 +373,7 @@ class Stove:
             else:
                 _LOGGER.warning("Unable to read stove MDNS.")
 
-        async def get_ssid():
+        async def get_ssid() -> None:
             """Get stove SSID."""
             result = await self._get_json(
                 "http://" + self.stove_host + STOVE_ACCESSPOINT_URL
@@ -374,18 +384,27 @@ class Stove:
                 return
             self.stove_ssid = stove_ssid
 
-        async def get_version_info():
+        async def get_version_info() -> None:
             """Get stove version info."""
             async with _StoveFile(self, FILENAME_INFO) as f:
                 xml_str = await f.read()
                 try:
                     xml_root = ET.fromstring(xml_str)
-                    self.algo_version = xml_root.find(INFO_NODE_NAME).text
-                    self.series = xml_root.find(INFO_NODE_TYPE).text
                 except ET.ParseError:
                     _LOGGER.warning("Invalid XML. Could not get version info.")
-                except AttributeError:
-                    _LOGGER.warning("Missing key in version info XML.")
+                    return
+                if (algo_version_key := xml_root.find(INFO_NODE_NAME)) is not None:
+                    self.algo_version = algo_version_key.text
+                else:
+                    _LOGGER.warning(
+                        f"Missing {INFO_NODE_NAME} key in version info XML."
+                    )
+                if (series_key := xml_root.find(INFO_NODE_TYPE)) is not None:
+                    self.series = series_key.text
+                else:
+                    _LOGGER.warning(
+                        f"Missing {INFO_NODE_TYPE} key in version info XML."
+                    )
 
         await asyncio.gather(
             *[
@@ -395,7 +414,7 @@ class Stove:
             ]
         )
 
-    async def _self_test_result(self):
+    async def _self_test_result(self) -> None | dict:
         """Get self test result."""
         count = 0
         result = None
@@ -409,19 +428,19 @@ class Stove:
             if not result.get("reponse"):  # NOT A TYPO!!!
                 break
             if count >= 3:
-                return
+                return None
             count = count + 1
             await asyncio.sleep(3)
         return result
 
-    async def _self_test_start(self):
+    async def _self_test_start(self) -> bool:
         """Request self test start."""
         result = await self._get_json(
             "http://" + self.stove_host + STOVE_SELFTEST_START_URL
         )
         return result.get(KEY_RESPONSE) == RESPONSE_OK
 
-    async def _get_json(self, url):
+    async def _get_json(self, url: str) -> dict:
         """Get data from url, interpret as json, return result."""
         json_str = await self._get(url)
         if json_str is None:
@@ -435,15 +454,16 @@ class Stove:
             return {}
         return result
 
-    async def _get(self, url):
+    async def _get(self, url: str) -> str | None:
         """Get data from url, return response."""
         try:
             async with self._session.get(url) as response:
                 return await response.text()
         except ClientConnectorError:
             _LOGGER.error("Could not connect to stove.")
+        return None
 
-    async def _post(self, url, data):
+    async def _post(self, url: str, data: dict) -> str | None:
         """Post data to url, return response."""
         try:
             async with self._session.post(
@@ -452,12 +472,13 @@ class Stove:
                 return await response.text()
         except ClientConnectorError:
             _LOGGER.error("Could not connect to stove.")
+        return None
 
 
 class _SelfTest:
     """Self test async generator."""
 
-    def __init__(self, stove, delay, processed=True):
+    def __init__(self, stove: Stove, delay: float, processed: bool = True):
         self.stove = stove
         self.delay = delay
         self.processed = processed
@@ -467,8 +488,8 @@ class _SelfTest:
     def __aiter__(self):
         return self
 
-    async def __anext__(self):
-        async def get_result():
+    async def __anext__(self) -> dict | None:
+        async def get_result() -> dict | None:
             """Get intermediate test results."""
 
             def process_dict(in_dict):
@@ -505,7 +526,7 @@ class _SelfTest:
 class _StoveFile:
     """Context manager for read-only files on the stove."""
 
-    def __init__(self, stove, path):
+    def __init__(self, stove: Stove, path: str):
         """Initialize the context manager."""
         self.stove = stove
         self.base_url = "http://" + stove.stove_host
@@ -533,7 +554,7 @@ class _StoveFile:
         """Close the file."""
         await self.stove._get(self.base_url + STOVE_CLOSE_FILE_URL)
 
-    async def read(self):
+    async def read(self) -> str | None:
         """Read the file."""
         return await self.stove._post(self.base_url + STOVE_READ_OPEN_FILE_URL, {})
 
@@ -541,16 +562,16 @@ class _StoveFile:
 class _StoveWritableFile(_StoveFile):
     """Context manager for writable files on the stove."""
 
-    def __init__(self, stove, path):
+    def __init__(self, stove: Stove, path: str):
         """Initialize the context manager."""
         super().__init__(stove, path)
         self.data = {FILE_NAME: path, FILE_MODE: OpenFileMode.WRITE}
 
-    async def write_text(self, text, offset=0):
+    async def write_text(self, text: str, offset: int = 0) -> None:
         """Write text to the file."""
-        await self.write_binary(text.encode("utf-8", offset))
+        await self.write_binary(text.encode("utf-8"), offset)
 
-    async def write_binary(self, data, offset=0):
+    async def write_binary(self, data: bytes, offset: int = 0) -> None:
         """Write data to the file."""
         # write_open_file expects binary data:
         # uint16 Size of binary data;
