@@ -165,6 +165,7 @@ class Stove:
         processed_data = {
             c.DATA_ALGORITHM: data[c.DATA_ALGORITHM],
             c.DATA_BURN_LEVEL: data[c.DATA_BURN_LEVEL],
+            c.DATA_DOOR_OPEN: data[c.DATA_DOOR_OPEN],
             c.DATA_MAINTENANCE_ALARMS: c.MaintenanceAlarm(
                 data[c.DATA_MAINTENANCE_ALARMS]
             ),
