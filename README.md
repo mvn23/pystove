@@ -60,7 +60,7 @@ The SSID to which the stove is connected.
 
 ### Methods
 
-#### @classmethod Stove.create(_cls_, stove_host, loop=asyncio.get_event_loop(), skip_ident=False)
+#### @classmethod Stove.create(_cls_, stove_host, skip_ident=False)
 Create a pystove object asynchronously. This method takes the following arguments:
 
 - __stove_host__ The hostname or IP address of the stove.
@@ -155,24 +155,50 @@ Switch the stove to `Ignition` mode. Returns `True` on success.
 
 This method is a coroutine.
 
+#### Stove.write_text_file(_self_, filename, text)
+Write a text file (utf-8) to the stove storage.
+This method takes the following arguments:
+
+- __filename__ A string containing the desired filename.
+- __text__ A string containing the contents of the file. The maximum supported content length is 1024 bytes.
+
+This method is a coroutine.
+
+#### Stove.write_binary_file(_self_, filename, data)
+Write a binary file to the stove storage.
+This method takes the following arguments:
+
+- __filename__ A string containing the desired filename.
+- __data__ An array of bytes containing the contents of the file. The maximum supported content length is 1024 bytes.
+
+This method is a coroutine.
+
+#### Stove.delete_file(_self_, filename)
+Deletes a file from the stove storage.
+This method takes the following argument:
+
+- __filename__ A string containing the filename to be deleted.
+
+This method is a coroutine.
+
 ## Command Line Invocation
 ```
 Usage: ./pystove_cli.py <options>
 
 Options:
 
-  -h, --host <HOST>		Required
+  -h, --host <HOST>             Required
     The IP address or hostname of the stove.
 
-  -f, --fast			Optional
-    Run in fast mode (skip ident).
-
-  -c, --command <COMMAND>	Optional
+  -c, --command <COMMAND>       Optional
     The command to send to the stove.
     If no command is provided, it defaults to show_info.
 
-  -v, --value <VALUE>		Optional
+  -v, --value <VALUE>           Optional
     The value to send to the stove with the supplied command.
+
+  -d, --debug                   Optional
+    Enable debug logging.
 
 
 Supported commands:
@@ -186,6 +212,10 @@ Supported commands:
 
   get_raw_data
     Retrieve a list of unprocessed configuration values.
+
+  read_file
+    Read a file on the stove and print its contents.
+    This command requires a filename.
 
   self_test
     Run stove self test routine and return result.
