@@ -265,7 +265,7 @@ if __name__ == "__main__":
         print("  -v, --value <VALUE>\t\tOptional")
         print("    The value to send to the stove with the supplied command.")
         print()
-        print("  -d, --debug\t\tOptional")
+        print("  -d, --debug\t\t\tOptional")
         print("    Enable debug logging.")
         print()
         print()
