@@ -66,6 +66,10 @@ DATA_UPDATING = "updating"
 DATA_VALVE1_POSITION = "valve1_position"
 DATA_VALVE2_POSITION = "valve2_position"
 DATA_VALVE3_POSITION = "valve3_position"
+DATA_WIFI_VERSION = "wifi_version"
+DATA_WIFI_VERSION_BUILD = "wifi_version_build"
+DATA_WIFI_VERSION_MAJOR = "wifi_version_major"
+DATA_WIFI_VERSION_MINOR = "wifi_version_minor"
 
 
 class BurnPhase(IntEnum):
