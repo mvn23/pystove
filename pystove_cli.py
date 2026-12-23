@@ -19,6 +19,7 @@
 
 import asyncio
 from datetime import datetime, time, timedelta
+import logging
 import re
 import sys
 
@@ -264,6 +265,9 @@ if __name__ == "__main__":
         print("  -v, --value <VALUE>\t\tOptional")
         print("    The value to send to the stove with the supplied command.")
         print()
+        print("  -d, --debug\t\tOptional")
+        print("    Enable debug logging.")
+        print()
         print()
         print("Supported commands:")
         print()
@@ -321,12 +325,14 @@ if __name__ == "__main__":
     value = None
     try:
         opts, args = getopt.getopt(
-            sys.argv[1:], "c:h:v:", ["command=", "host=", "value="]
+            sys.argv[1:], "dc:h:v:", ["--debug", "command=", "host=", "value="]
         )
     except getopt.GetoptError:
         print_help()
     for opt, arg in opts:
-        if opt in ("-c", "--command"):
+        if opt in ("-d", "--debug"):
+            logging.basicConfig(level=logging.DEBUG)
+        elif opt in ("-c", "--command"):
             command = arg
         elif opt in ("-h", "--host"):
             stove_host = arg
