@@ -339,7 +339,7 @@ class Stove:
 
     async def delete_file(self, filename: str) -> bool:
         json_str = await self._post(
-            "http://" + self.stove_host + STOVE_NIGHT_TIME_URL,
+            "http://" + self.stove_host + STOVE_DELETE_FILE_URL,
             {FILE_NAME: filename},
         )
         if json_str is None:
