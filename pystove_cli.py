@@ -19,17 +19,20 @@
 
 import asyncio
 from datetime import datetime, time, timedelta
+import logging
 import re
 import sys
 
 from pystove.const import (
     DATA_BURN_LEVEL,
     DATA_DATE_TIME,
+    DATA_FIRMWARE_VERSION,
     DATA_NIGHT_BEGIN_TIME,
     DATA_NIGHT_END_TIME,
     DATA_NIGHT_LOWERING,
     DATA_OXYGEN_LEVEL,
     DATA_REMOTE_REFILL_ALARM,
+    DATA_REMOTE_VERSION,
     DATA_STOVE_TEMPERATURE,
     DATA_TEST_CONFIGURATION,
     DATA_TEST_O2_SENSOR,
@@ -37,9 +40,10 @@ from pystove.const import (
     DATA_TEST_VALVE1,
     DATA_TEST_VALVE2,
     DATA_TEST_VALVE3,
+    DATA_WIFI_VERSION,
     SelfTestState,
 )
-from pystove.pystove import Stove
+from pystove.pystove import Stove, _StoveFile
 from pystove.version import __version__
 
 
@@ -55,6 +59,7 @@ async def run_command(stove_host, command, value):
             "get_data",
             "get_live_data",
             "get_raw_data",
+            "read_file",
             "self_test",
             "set_burn_level",
             "set_night_lowering",
@@ -91,6 +96,11 @@ async def run_command(stove_host, command, value):
             data = await stv.get_raw_data()
             for k, v in data.items():
                 print(f"{k}: {v}")
+        elif command == "read_file":
+            print(f"Opening file {value}")
+            async with _StoveFile(stv, value) as f:
+                print(f"Opened file with size {f.file_size}:")
+                print(await f.read())
         elif command == "self_test":
             async for res in stv.self_test():
                 if res is None:
@@ -204,6 +214,7 @@ async def run_command(stove_host, command, value):
             else:
                 print("Failed to set the time on the stove.")
         elif command == "show_info":
+            stove_data = await stv.get_data()
             print(f"pystove {__version__}")
             print()
             print(f"Stove:\t\t{stv.name}")
@@ -219,6 +230,9 @@ async def run_command(stove_host, command, value):
             print(f"MDNS:\t\t{stv.stove_mdns}")
             print(f"SSID:\t\t{stv.stove_ssid}")
             print(f"Algo Version:\t{stv.algo_version}")
+            print(f"FW Version:\t{stove_data[DATA_FIRMWARE_VERSION]}")
+            print(f"Wifi Version:\t{stove_data[DATA_WIFI_VERSION]}")
+            print(f"Remote Version:\t{stove_data[DATA_REMOTE_VERSION]}")
             print()
         elif command == "start":
             if await stv.start():
@@ -251,6 +265,9 @@ if __name__ == "__main__":
         print("  -v, --value <VALUE>\t\tOptional")
         print("    The value to send to the stove with the supplied command.")
         print()
+        print("  -d, --debug\t\tOptional")
+        print("    Enable debug logging.")
+        print()
         print()
         print("Supported commands:")
         print()
@@ -263,6 +280,10 @@ if __name__ == "__main__":
         print()
         print("  get_raw_data")
         print("    Retrieve a list of unprocessed configuration values.")
+        print()
+        print("  read_file")
+        print("    Read a file on the stove and print its contents.")
+        print("    This command requires a filename.")
         print()
         print("  self_test")
         print("    Run stove self test routine and return result.")
@@ -304,12 +325,14 @@ if __name__ == "__main__":
     value = None
     try:
         opts, args = getopt.getopt(
-            sys.argv[1:], "c:h:v:", ["command=", "host=", "value="]
+            sys.argv[1:], "dc:h:v:", ["--debug", "command=", "host=", "value="]
         )
     except getopt.GetoptError:
         print_help()
     for opt, arg in opts:
-        if opt in ("-c", "--command"):
+        if opt in ("-d", "--debug"):
+            logging.basicConfig(level=logging.DEBUG)
+        elif opt in ("-c", "--command"):
             command = arg
         elif opt in ("-h", "--host"):
             stove_host = arg
