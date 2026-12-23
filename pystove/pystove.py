@@ -335,15 +335,28 @@ class Stove:
         result = await self._get_json("http://" + self.stove_host + STOVE_START_URL)
         return result.get(KEY_RESPONSE) == RESPONSE_OK
 
+    async def read_text_file(self, filename: str) -> str | None:
+        """Read a file from the stove storage, return its contents."""
+        async with _StoveFile(self, filename) as f:
+            return await f.read()
+
+    async def read_binary_file(self, filename: str) -> bytes | None:
+        """Read a file from the stove storage, return its contents."""
+        async with _StoveFile(self, filename) as f:
+            return await f.read_binary()
+
     async def write_text_file(self, filename: str, text: str) -> None:
+        """Write a text file to the stove storage."""
         async with _StoveWritableFile(self, filename) as f:
             await f.write_text(text)
 
     async def write_binary_file(self, filename: str, data: bytes) -> None:
+        """Write a binary file to the stove storage."""
         async with _StoveWritableFile(self, filename) as f:
             await f.write_binary(data)
 
     async def delete_file(self, filename: str) -> bool:
+        """Delete a file from the stove storage."""
         json_str = await self._post(
             "http://" + self.stove_host + STOVE_DELETE_FILE_URL,
             {FILE_NAME: filename},
@@ -463,20 +476,34 @@ class Stove:
 
     async def _get(self, url: str) -> str | None:
         """Get data from url, return response."""
+        raw_content = await self._get_raw(url)
+        if raw_content is None:
+            return None
+        return str(raw_content, encoding="utf-8")
+
+    async def _get_raw(self, url: str) -> bytes | None:
+        """Get data from url, return raw response."""
         try:
             async with self._session.get(url) as response:
-                return await response.text()
+                return await response.read()
         except ClientConnectorError:
             _LOGGER.error("Could not connect to stove.")
         return None
 
     async def _post(self, url: str, data: dict) -> str | None:
         """Post data to url, return response."""
+        raw_content = await self._post_raw(url, data)
+        if raw_content is None:
+            return None
+        return str(raw_content, encoding="utf-8")
+
+    async def _post_raw(self, url: str, data: dict) -> bytes | None:
+        """Post data to url, return response."""
         try:
             async with self._session.post(
                 url, data=json.dumps(data, separators=(",", ":"))
             ) as response:
-                return await response.text()
+                return await response.read()
         except ClientConnectorError:
             _LOGGER.error("Could not connect to stove.")
         return None
@@ -564,6 +591,10 @@ class _StoveFile:
     async def read(self) -> str | None:
         """Read the file."""
         return await self.stove._post(self.base_url + STOVE_READ_OPEN_FILE_URL, {})
+
+    async def read_binary(self) -> bytes | None:
+        """Read the file."""
+        return await self.stove._post_raw(self.base_url + STOVE_READ_OPEN_FILE_URL, {})
 
 
 class _StoveWritableFile(_StoveFile):

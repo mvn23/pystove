@@ -155,6 +155,22 @@ Switch the stove to `Ignition` mode. Returns `True` on success.
 
 This method is a coroutine.
 
+#### Stove.read_text_file(_self_, filename)
+Read a text file (utf-8) from the stove storage.
+This method takes the following argument:
+
+- __filename__ A string containing the filename.
+
+This method is a coroutine.
+
+#### Stove.read_binary_file(_self_, filename)
+Read a binary file from the stove storage. Return the contents as bytes.
+This method takes the following argument:
+
+- __filename__ A string containing the filename.
+
+This method is a coroutine.
+
 #### Stove.write_text_file(_self_, filename, text)
 Write a text file (utf-8) to the stove storage.
 This method takes the following arguments:

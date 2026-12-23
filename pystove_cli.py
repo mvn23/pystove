@@ -43,7 +43,7 @@ from pystove.const import (
     DATA_WIFI_VERSION,
     SelfTestState,
 )
-from pystove.pystove import Stove, _StoveFile
+from pystove.pystove import Stove
 from pystove.version import __version__
 
 
@@ -97,10 +97,7 @@ async def run_command(stove_host, command, value):
             for k, v in data.items():
                 print(f"{k}: {v}")
         elif command == "read_file":
-            print(f"Opening file {value}")
-            async with _StoveFile(stv, value) as f:
-                print(f"Opened file with size {f.file_size}:")
-                print(await f.read())
+            print(await stv.read_text_file(value))
         elif command == "self_test":
             async for res in stv.self_test():
                 if res is None:
