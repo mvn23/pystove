@@ -25,11 +25,13 @@ import sys
 from pystove.const import (
     DATA_BURN_LEVEL,
     DATA_DATE_TIME,
+    DATA_FIRMWARE_VERSION,
     DATA_NIGHT_BEGIN_TIME,
     DATA_NIGHT_END_TIME,
     DATA_NIGHT_LOWERING,
     DATA_OXYGEN_LEVEL,
     DATA_REMOTE_REFILL_ALARM,
+    DATA_REMOTE_VERSION,
     DATA_STOVE_TEMPERATURE,
     DATA_TEST_CONFIGURATION,
     DATA_TEST_O2_SENSOR,
@@ -37,6 +39,7 @@ from pystove.const import (
     DATA_TEST_VALVE1,
     DATA_TEST_VALVE2,
     DATA_TEST_VALVE3,
+    DATA_WIFI_VERSION,
     SelfTestState,
 )
 from pystove.pystove import Stove, _StoveFile
@@ -210,6 +213,7 @@ async def run_command(stove_host, command, value):
             else:
                 print("Failed to set the time on the stove.")
         elif command == "show_info":
+            stove_data = await stv.get_data()
             print(f"pystove {__version__}")
             print()
             print(f"Stove:\t\t{stv.name}")
@@ -225,6 +229,9 @@ async def run_command(stove_host, command, value):
             print(f"MDNS:\t\t{stv.stove_mdns}")
             print(f"SSID:\t\t{stv.stove_ssid}")
             print(f"Algo Version:\t{stv.algo_version}")
+            print(f"FW Version:\t{stove_data[DATA_FIRMWARE_VERSION]}")
+            print(f"Wifi Version:\t{stove_data[DATA_WIFI_VERSION]}")
+            print(f"Remote Version:\t{stove_data[DATA_REMOTE_VERSION]}")
             print()
         elif command == "start":
             if await stv.start():
