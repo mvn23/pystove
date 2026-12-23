@@ -156,6 +156,11 @@ class Stove:
             f".{data[c.DATA_REMOTE_VERSION_MINOR]}"
             f".{data[c.DATA_REMOTE_VERSION_BUILD]}"
         )
+        wifi_version = (
+            f"{data[c.DATA_WIFI_VERSION_MAJOR]}"
+            f".{data[c.DATA_WIFI_VERSION_MINOR]}"
+            f".{data[c.DATA_WIFI_VERSION_BUILD]}"
+        )
         for item in (
             c.DATA_STOVE_TEMPERATURE,
             c.DATA_ROOM_TEMPERATURE,
@@ -191,6 +196,7 @@ class Stove:
             c.DATA_VALVE2_POSITION: data[c.DATA_VALVE2_POSITION],
             c.DATA_VALVE3_POSITION: data[c.DATA_VALVE3_POSITION],
             c.DATA_FIRMWARE_VERSION: stove_version,
+            c.DATA_WIFI_VERSION: wifi_version,
         }
         return processed_data
 
