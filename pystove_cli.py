@@ -39,7 +39,7 @@ from pystove.const import (
     DATA_TEST_VALVE3,
     SelfTestState,
 )
-from pystove.pystove import Stove
+from pystove.pystove import Stove, _StoveFile
 from pystove.version import __version__
 
 
@@ -55,6 +55,7 @@ async def run_command(stove_host, command, value):
             "get_data",
             "get_live_data",
             "get_raw_data",
+            "read_file",
             "self_test",
             "set_burn_level",
             "set_night_lowering",
@@ -91,6 +92,11 @@ async def run_command(stove_host, command, value):
             data = await stv.get_raw_data()
             for k, v in data.items():
                 print(f"{k}: {v}")
+        elif command == "read_file":
+            print(f"Opening file {value}")
+            async with _StoveFile(stv, value) as f:
+                print(f"Opened file with size {f.file_size}:")
+                print(await f.read())
         elif command == "self_test":
             async for res in stv.self_test():
                 if res is None:
@@ -263,6 +269,10 @@ if __name__ == "__main__":
         print()
         print("  get_raw_data")
         print("    Retrieve a list of unprocessed configuration values.")
+        print()
+        print("  read_file")
+        print("    Read a file on the stove and print its contents.")
+        print("    This command requires a filename.")
         print()
         print("  self_test")
         print("    Run stove self test routine and return result.")
